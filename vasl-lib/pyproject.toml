@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vasl-sdk"
+version = "0.2.0"
+description = "Python client for vasl.social: official developer API (/api/v1), session API and realtime socket"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Taha Psycho" }]
+keywords = ["vasl", "vasl.social", "sdk", "api", "bot", "socket.io"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = ["requests>=2.28"]
+
+[project.optional-dependencies]
+realtime = ["python-socketio[client]>=5.10"]
+dev = ["pytest>=7", "python-socketio[client]>=5.10", "ruff>=0.8"]
+
+[project.urls]
+Homepage = "https://github.com/TahaPsycho/vasl-lib"
+Repository = "https://github.com/TahaPsycho/vasl-lib"
+Issues = "https://github.com/TahaPsycho/vasl-lib/issues"
+
+[project.scripts]
+vasl = "vasl.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["vasl*"]
+
+[tool.setuptools.package-data]
+vasl = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py39"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

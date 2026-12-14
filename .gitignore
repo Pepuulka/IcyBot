@@ -1,0 +1,35 @@
+# Secrets & environment
+.env
+*.env
+!.env.example
+
+# Python virtual environments & caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Heavy binaries & local artifacts
+stockfish/
+*.exe
+*.zip
+*.log
+last_game_state.json
+
+# Debug scripts
+debug_*.py
+test_accept_*.py
+find_accept_*.py
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Runtime stats & scores
+data/

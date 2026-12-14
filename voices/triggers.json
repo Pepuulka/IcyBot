@@ -1,0 +1,99 @@
+{
+  "disabled_rooms": [],
+  "triggers": [
+    {
+      "id": "miku",
+      "file": "miku.mp3",
+      "keywords": [
+        "miku",
+        "میکو"
+      ],
+      "match_mode": "word"
+    },
+    {
+      "id": "teto",
+      "file": "teto.mp3",
+      "keywords": [
+        "teto",
+        "تتو"
+      ],
+      "match_mode": "word"
+    },
+    {
+      "id": "neru",
+      "file": "neru.mp3",
+      "keywords": [
+        "neru"
+      ],
+      "match_mode": "word"
+    },
+    {
+      "id": "yakhoda",
+      "file": "yakhoda.mp3",
+      "keywords": [
+        "یا خدا",
+        "یاخدا"
+      ],
+      "match_mode": "word"
+    },
+    {
+      "id": "yamete",
+      "file": "yamete.mp3",
+      "keywords": [
+        "yamete",
+        "یامته کوداسای"
+      ],
+      "match_mode": "word"
+    },
+    {
+      "id": "faah",
+      "file": "faah.mp3",
+      "keywords": [
+        "faah"
+      ],
+      "match_mode": "word"
+    },
+    {
+      "id": "honor",
+      "file": "honor.mp3",
+      "keywords": [
+        "honor"
+      ],
+      "match_mode": "word"
+    },
+    {
+      "id": "lmafo",
+      "file": "lmafo.mp3",
+      "keywords": [
+        "lmafo",
+        "lmfao"
+      ],
+      "match_mode": "word"
+    },
+    {
+      "id": "rizz",
+      "file": "rizz.mp3",
+      "keywords": [
+        "rizz"
+      ],
+      "match_mode": "word"
+    },
+    {
+      "id": "heeheehee",
+      "file": "heeheehee.mp3",
+      "keywords": [
+        "hee hee hee",
+        "heeheehee"
+      ],
+      "match_mode": "word"
+    },
+    {
+      "id": "catlaugh",
+      "file": "catlaugh.mp3",
+      "keywords": [
+        "catlaugh"
+      ],
+      "match_mode": "word"
+    }
+  ]
+}
