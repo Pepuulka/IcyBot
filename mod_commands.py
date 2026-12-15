@@ -46,6 +46,7 @@ class ModerationCommands:
         owner_ids_fn: Callable[[], Set[str]],
         is_owner_fn: Callable[[Message], bool],
         send_fn: Callable[..., Any],
+        is_bot_admin_fn: Optional[Callable[[Message], bool]] = None,
         *,
         prefix: str = "$",
         max_clear_count: int = 100,
@@ -58,6 +59,7 @@ class ModerationCommands:
         self.my_id = my_id
         self.owner_ids_fn = owner_ids_fn
         self.is_owner_fn = is_owner_fn
+        self.is_bot_admin_fn = is_bot_admin_fn
         self.send_fn = send_fn
         self.prefix = prefix
         self.max_clear_count = max(1, int(max_clear_count))
@@ -71,6 +73,8 @@ class ModerationCommands:
 
     def _sender_is_allowed(self, msg: Message) -> bool:
         if self.is_owner_fn(msg):
+            return True
+        if self.is_bot_admin_fn is not None and self.is_bot_admin_fn(msg):
             return True
         if msg.sender_id == self.my_id:
             return True

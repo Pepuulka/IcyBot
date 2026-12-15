@@ -94,6 +94,73 @@
         "catlaugh"
       ],
       "match_mode": "word"
+    },
+    {
+      "id": "vineboom",
+      "file": "vineboom.wav",
+      "keywords": [
+        "vine boom",
+        "vineboom",
+        "بوم",
+        "سنگین",
+        "sus",
+        "ساس"
+      ],
+      "match_mode": "word"
+    },
+    {
+      "id": "sadtrombone",
+      "file": "sadtrombone.wav",
+      "keywords": [
+        "womp",
+        "وامپ",
+        "باختم",
+        "فیل",
+        "fail"
+      ],
+      "match_mode": "word"
+    },
+    {
+      "id": "airhorn",
+      "file": "airhorn.wav",
+      "keywords": [
+        "mlg",
+        "airhorn",
+        "ایول",
+        "بنازم"
+      ],
+      "match_mode": "word"
+    },
+    {
+      "id": "badumtss",
+      "file": "badumtss.wav",
+      "keywords": [
+        "badumtss",
+        "با دام تس",
+        "بی مزه"
+      ],
+      "match_mode": "word"
+    },
+    {
+      "id": "winerror",
+      "file": "winerror.wav",
+      "keywords": [
+        "ارور",
+        "هنگ کردم",
+        "باگ خورد"
+      ],
+      "match_mode": "word"
+    },
+    {
+      "id": "levelup",
+      "file": "levelup.wav",
+      "keywords": [
+        "gg",
+        "جی جی",
+        "levelup",
+        "لول اپ"
+      ],
+      "match_mode": "word"
     }
   ]
 }

@@ -17,13 +17,35 @@ from vasl.utils import enable_utf8_console, normalize_digits
 from config import BotConfig
 from fal_image import render_fal_png
 from fun_commands import (
+    CHOOSE_COMMANDS,
+    COMPLIMENT_COMMANDS,
+    DARE_COMMANDS,
     FAL_COMMANDS,
+    JOKE_COMMANDS,
+    QUOTE_COMMANDS,
+    RATE_COMMANDS,
+    ROAST_COMMANDS,
+    SHIP_COMMANDS,
+    TRUTH_COMMANDS,
+    WYR_COMMANDS,
     cmd_8ball,
+    cmd_calc,
+    cmd_choose,
+    cmd_compliment,
+    cmd_dare,
     cmd_dice,
     cmd_flip,
+    cmd_joke,
+    cmd_quote,
+    cmd_rate,
+    cmd_roast,
+    cmd_ship,
+    cmd_truth,
+    cmd_wyr,
     format_fal_text,
     pick_fal_fortune,
 )
+from offline_ai import AI_COMMANDS, CALC_COMMANDS, OFFLINE_AI
 from game_manager import GameManager
 from info_commands import InfoCommands, _user_id
 from log_channel import ChannelLogger
@@ -58,6 +80,7 @@ from community_features import (
 from voice_triggers import (
     ADD_VOICE_COMMANDS,
     DEL_VOICE_COMMANDS,
+    SFX_COMMANDS,
     VOICE_LIST_COMMANDS,
     VOICE_TOGGLE_COMMANDS,
     VoiceTriggerManager,
@@ -69,6 +92,13 @@ CM_COMMANDS = {"cm", "games", "active", "بازیها", "بازی‌ها"}
 IGNORE_COMMANDS = {"ignore", "blockbot", "بلاک", "محروم"}
 UNIGNORE_COMMANDS = {"unignore", "unblockbot", "انبلاک", "رفع_بلاک", "رفع_محرومیت"}
 IGNORED_LIST_COMMANDS = {"ignored", "blocklist", "بلاکها", "بلاک‌ها", "محرومها"}
+ADD_BOTADMIN_COMMANDS = {"addbotadmin", "botadmin", "افزودن_ادمین_ربات", "ادمین_ربات"}
+DEL_BOTADMIN_COMMANDS = {"delbotadmin", "rembotadmin", "حذف_ادمین_ربات"}
+LIST_BOTADMINS_COMMANDS = {"botadmins", "ادمینهای_ربات", "ادمین‌های_ربات"}
+WARN_COMMANDS = {"warn", "اخطار"}
+UNWARN_COMMANDS = {"unwarn", "حذف_اخطار"}
+WARNS_COMMANDS = {"warns", "اخطارها"}
+CLEAR_WARNS_COMMANDS = {"clearwarns", "پاک_اخطار"}
 
 
 class VaslAllInOneBot:
@@ -159,6 +189,18 @@ class VaslAllInOneBot:
         if self.owner_ids:
             return bool(msg.sender_id and msg.sender_id in self.owner_ids)
         return bool(msg.sender_name and msg.sender_name.strip().lower() in self.owner_usernames)
+
+    def is_bot_admin(self, msg: Message) -> bool:
+        if self.is_owner(msg):
+            return True
+        uid = str(msg.sender_id or "").strip()
+        if not uid:
+            return False
+        if uid in self.config.bot_admins:
+            return True
+        if self.store is not None and self.store.is_bot_admin(uid):
+            return True
+        return False
 
     def _resolve_ignore_target(self, msg: Message, args: List[str]) -> Tuple[str, str]:
         """Resolve (user_id, display_name) from reply_to or first command argument."""
@@ -817,6 +859,157 @@ class VaslAllInOneBot:
                 self.send_text(room_id, "\n".join(lines), ttl=25.0)
                 return
 
+            # --- Owner-Only Bot Admin Delegation ($addbotadmin, $delbotadmin, $botadmins) ---
+            if self.store is not None and cmd in ADD_BOTADMIN_COMMANDS:
+                if not self.is_owner(msg):
+                    self.send_text(room_id, "⛔ فقط مالک ربات می‌تواند ادمین ربات اضافه کند.", ttl=8.0)
+                    return
+                uid, name = self._resolve_ignore_target(msg, args)
+                if not uid or uid == self.my_id:
+                    self.send_text(
+                        room_id,
+                        f"❓ روی پیام کاربر ریپلای کن یا نامش را بنویس. مثال:\n{self.prefix}addbotadmin username",
+                        ttl=12.0,
+                    )
+                    return
+                added = self.store.add_bot_admin(uid, name, msg.sender_name or msg.sender_id)
+                self.log(f"[owner] addbotadmin {name} ({uid}) by {msg.sender_id}")
+                if added:
+                    self.send_text(
+                        room_id,
+                        f"🛡️ کاربر «{name}» (`{uid}`) به لیست ادمین‌های ربات اضافه شد!\n"
+                        f"اکنون به دستورات مدیریت، اخطار و تنظیمات گروه دسترسی دارد.",
+                        ttl=18.0,
+                    )
+                else:
+                    self.send_text(room_id, f"ℹ️ «{name}» از قبل ادمین ربات بود.", ttl=10.0)
+                return
+
+            if self.store is not None and cmd in DEL_BOTADMIN_COMMANDS:
+                if not self.is_owner(msg):
+                    self.send_text(room_id, "⛔ فقط مالک ربات می‌تواند ادمین ربات را حذف کند.", ttl=8.0)
+                    return
+                uid, name = self._resolve_ignore_target(msg, args)
+                if not uid:
+                    self.send_text(room_id, f"❓ مثال: {self.prefix}delbotadmin username (یا با ریپلای)", ttl=10.0)
+                    return
+                removed = self.store.remove_bot_admin(uid)
+                if removed is None:
+                    self.send_text(room_id, "ℹ️ این کاربر در لیست ادمین‌های ربات نبود.", ttl=10.0)
+                else:
+                    self.log(f"[owner] delbotadmin {removed} ({uid}) by {msg.sender_id}")
+                    self.send_text(room_id, f"🗑️ دسترسی ادمین ربات از «{removed}» گرفته شد.", ttl=14.0)
+                return
+
+            if self.store is not None and cmd in LIST_BOTADMINS_COMMANDS:
+                if not self.is_bot_admin(msg):
+                    return
+                admins = self.store.list_bot_admins()
+                lines = [
+                    "🛡️ لیست مدیران IcyBot",
+                    f"👑 مالک: {', '.join(sorted(self.owner_usernames)) or ', '.join(sorted(self.owner_ids))}",
+                    "",
+                ]
+                if not admins:
+                    lines.append("👤 هنوز هیچ ادمین رباتی با دستور اضافه نشده است.")
+                else:
+                    lines.append(f"🛡️ ادمین‌های ربات ({len(admins)} نفر):")
+                    for idx, (uid, name) in enumerate(admins, 1):
+                        lines.append(f"  {idx}. {name} ({uid})")
+                self.send_text(room_id, "\n".join(lines), ttl=25.0)
+                return
+
+            # --- Warning System ($warn / $unwarn / $warns / $clearwarns) ---
+            if self.store is not None and cmd in (WARN_COMMANDS | UNWARN_COMMANDS | WARNS_COMMANDS | CLEAR_WARNS_COMMANDS):
+                is_allowed = self.is_bot_admin(msg) or (self.mod is not None and self.mod._sender_is_allowed(msg))
+                if cmd in WARNS_COMMANDS:
+                    uid, name = self._resolve_ignore_target(msg, args)
+                    if not uid:
+                        uid, name = msg.sender_id, (msg.sender_name or msg.sender_id)
+                    items = self.store.get_warnings(room_id, uid)
+                    if not items:
+                        self.send_text(room_id, f"✅ «{name}» هیچ اخطاری در این گروه ندارد (0/3).", ttl=15.0)
+                    else:
+                        lines = [f"⚠️ اخطارهای «{name}» ({len(items)}/3):", ""]
+                        for i, it in enumerate(items, 1):
+                            lines.append(f"{i}. [{it.get('at', '')}] {it.get('reason', '')}")
+                        self.send_text(room_id, "\n".join(lines), ttl=25.0)
+                    return
+
+                if not is_allowed:
+                    self.send_text(room_id, "⛔ فقط ادمین یا مالک ربات می‌تواند اخطار ثبت/حذف کند.", ttl=8.0)
+                    return
+
+                uid, name = self._resolve_ignore_target(msg, args)
+                if not uid:
+                    self.send_text(room_id, f"❓ روی پیام کاربر ریپلای کن یا نامش را بنویس. مثال:\n{self.prefix}warn username اسپم", ttl=12.0)
+                    return
+                if uid == self.my_id or uid in self.owner_ids:
+                    self.send_text(room_id, "🛡️ امکان اخطار دادن به مالک یا خود ربات وجود ندارد.", ttl=10.0)
+                    return
+
+                if cmd in WARN_COMMANDS:
+                    reason_args = args if msg.reply_to else args[1:]
+                    reason = " ".join(reason_args).strip() or "عدم رعایت قوانین گروه"
+                    count = self.store.add_warning(room_id, uid, name, reason)
+                    if count >= 3:
+                        self.store.clear_warnings(room_id, uid)
+                        try:
+                            self.client.mute_user(room_id, uid, duration="15m")
+                            mute_note = "🔇 به‌دلیل رسیدن به ۳ اخطار، کاربر برای **۱۵ دقیقه سکوت** شد و اخطارها ریست شد!"
+                        except Exception:
+                            mute_note = "⚠️ کاربر به ۳ اخطار رسید (ربات برای سکوت خودکار نیاز به ادمین بودن در گروه دارد)."
+                        self.send_text(
+                            room_id,
+                            f"🚨 اخطار سوم (3/3) برای «{name}»!\n📝 دلیل: {reason}\n{mute_note}",
+                            ttl=30.0,
+                        )
+                    else:
+                        self.send_text(
+                            room_id,
+                            f"⚠️ اخطار **{count}/3** برای «{name}» ثبت شد!\n📝 دلیل: {reason}\n"
+                            f"(در اخطار سوم ۱۵ دقیقه سکوت خودکار اعمال می‌شود)",
+                            ttl=25.0,
+                        )
+                    return
+
+                if cmd in UNWARN_COMMANDS:
+                    rem = self.store.remove_warning(room_id, uid)
+                    self.send_text(room_id, f"✅ یک اخطار از «{name}» کم شد (باقی‌مانده: {rem}/3).", ttl=15.0)
+                    return
+
+                if cmd in CLEAR_WARNS_COMMANDS:
+                    self.store.clear_warnings(room_id, uid)
+                    self.send_text(room_id, f"🧹 تمام اخطارهای «{name}» در این گروه پاک شد.", ttl=15.0)
+                    return
+
+            # --- $sfx (On-Demand Meme Sound Effects & Voices) ---
+            if self.voices is not None and cmd in SFX_COMMANDS:
+                if not self._check_cooldown(msg.sender_id, "sfx", 3.0):
+                    return
+                res = self.voices.play_by_name(msg, " ".join(args))
+                if res:
+                    self.send_text(room_id, res, ttl=25.0)
+                return
+
+            # --- $ai (Offline Lightweight AI <10 MB RAM) & $calc ---
+            if cmd in AI_COMMANDS:
+                if not self._check_cooldown(msg.sender_id, "ai", 1.5):
+                    return
+                ans = OFFLINE_AI.chat(
+                    " ".join(args),
+                    user_id=msg.sender_id,
+                    user_name=msg.sender_name or "",
+                )
+                self.send_text(room_id, ans, ttl=90.0)
+                return
+
+            if cmd in CALC_COMMANDS:
+                if not self._check_cooldown(msg.sender_id, "calc", 1.2):
+                    return
+                self.send_text(room_id, cmd_calc(args, prefix=self.prefix), ttl=40.0)
+                return
+
             # --- $delete ---
             if cmd in DELETE_COMMANDS:
                 if not self._check_cooldown(msg.sender_id, "delete", 2.0):
@@ -1082,6 +1275,62 @@ class VaslAllInOneBot:
                 # Fallback: Pillow/font missing or upload rejected.
                 self.send_text(room_id, format_fal_text(verses, reading))
 
+            elif cmd in SHIP_COMMANDS:
+                if not self._check_cooldown(msg.sender_id, "fun", 1.5):
+                    return
+                _, r_name = self._resolve_ignore_target(msg, [])
+                self.send_text(room_id, cmd_ship(msg.sender_name or "تو", args, reply_name=r_name, prefix=self.prefix), ttl=40.0)
+
+            elif cmd in RATE_COMMANDS:
+                if not self._check_cooldown(msg.sender_id, "fun", 1.5):
+                    return
+                self.send_text(room_id, cmd_rate(args, prefix=self.prefix), ttl=35.0)
+
+            elif cmd in ROAST_COMMANDS:
+                if not self._check_cooldown(msg.sender_id, "fun", 2.0):
+                    return
+                t_uid, t_name = self._resolve_ignore_target(msg, args)
+                target_label = t_name or (" ".join(args).strip().lstrip("@") if args else (msg.sender_name or "تو"))
+                is_own_t = bool(t_uid in self.owner_ids or target_label.lower() in self.owner_usernames)
+                self.send_text(room_id, cmd_roast(target_label, is_owner_target=is_own_t), ttl=35.0)
+
+            elif cmd in COMPLIMENT_COMMANDS:
+                if not self._check_cooldown(msg.sender_id, "fun", 2.0):
+                    return
+                _, t_name = self._resolve_ignore_target(msg, args)
+                target_label = t_name or (" ".join(args).strip().lstrip("@") if args else (msg.sender_name or "تو"))
+                self.send_text(room_id, cmd_compliment(target_label), ttl=35.0)
+
+            elif cmd in TRUTH_COMMANDS:
+                if not self._check_cooldown(msg.sender_id, "fun", 1.5):
+                    return
+                self.send_text(room_id, cmd_truth(), ttl=45.0)
+
+            elif cmd in DARE_COMMANDS:
+                if not self._check_cooldown(msg.sender_id, "fun", 1.5):
+                    return
+                self.send_text(room_id, cmd_dare(), ttl=45.0)
+
+            elif cmd in WYR_COMMANDS:
+                if not self._check_cooldown(msg.sender_id, "fun", 1.5):
+                    return
+                self.send_text(room_id, cmd_wyr(), ttl=45.0)
+
+            elif cmd in CHOOSE_COMMANDS:
+                if not self._check_cooldown(msg.sender_id, "fun", 1.5):
+                    return
+                self.send_text(room_id, cmd_choose(args, prefix=self.prefix), ttl=35.0)
+
+            elif cmd in QUOTE_COMMANDS:
+                if not self._check_cooldown(msg.sender_id, "fun", 1.5):
+                    return
+                self.send_text(room_id, cmd_quote(), ttl=45.0)
+
+            elif cmd in JOKE_COMMANDS:
+                if not self._check_cooldown(msg.sender_id, "fun", 1.5):
+                    return
+                self.send_text(room_id, cmd_joke(), ttl=45.0)
+
         except Exception:
             self.log(f"[cmd] handler for {self.prefix}{cmd} failed:\n" + traceback.format_exc())
 
@@ -1111,6 +1360,7 @@ class VaslAllInOneBot:
             ttl_seconds=self.config.menu_ttl_seconds,
             logger=self.log,
         )
+        OFFLINE_AI.prefix = self.prefix
         self.store = BotDataStore(Path(__file__).resolve().parent / "data" / "bot_data.json", logger=self.log)
         self.chess_stats = ChessStatsManager(self.store, prefix=self.prefix)
         self.quiz = QuizManager(self.store, self.send_text, prefix=self.prefix, logger=self.log)
@@ -1140,6 +1390,7 @@ class VaslAllInOneBot:
             owner_ids_fn=lambda: self.owner_ids,
             is_owner_fn=self.is_owner,
             send_fn=self.send_text,
+            is_bot_admin_fn=self.is_bot_admin,
             prefix=self.prefix,
             max_clear_count=self.config.max_clear_count,
             recent_ids_fn=self._get_room_recent_ids,

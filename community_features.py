@@ -77,6 +77,8 @@ class BotDataStore:
             "room_settings": {},
             "ignored_users": {},
             "aura_stats": {},
+            "bot_admins": {},
+            "warnings": {},
         }
         self._load()
 
@@ -86,7 +88,7 @@ class BotDataStore:
         try:
             raw = json.loads(self.path.read_text(encoding="utf-8"))
             if isinstance(raw, dict):
-                for k in ("quiz_scores", "chess_stats", "room_settings", "ignored_users", "aura_stats"):
+                for k in ("quiz_scores", "chess_stats", "room_settings", "ignored_users", "aura_stats", "bot_admins", "warnings"):
                     if isinstance(raw.get(k), dict):
                         self._data[k] = raw[k]
         except Exception as exc:
@@ -211,6 +213,101 @@ class BotDataStore:
                 for uid, info in store.items()
             ]
 
+
+
+    # -- Persistent Bot Admins ($addbotadmin / $delbotadmin / $botadmins) --
+
+    def is_bot_admin(self, user_id: str) -> bool:
+        if not user_id:
+            return False
+        with self._lock:
+            return str(user_id) in self._data.get("bot_admins", {})
+
+    def add_bot_admin(self, user_id: str, display_name: str = "", added_by: str = "") -> bool:
+        uid = str(user_id or "").strip()
+        if not uid:
+            return False
+        with self._lock:
+            store = self._data.setdefault("bot_admins", {})
+            already = uid in store
+            store[uid] = {
+                "name": display_name or (store.get(uid) or {}).get("name") or uid,
+                "added_by": added_by,
+                "at": time.strftime("%Y-%m-%d %H:%M"),
+            }
+            self._save_locked()
+            return not already
+
+    def remove_bot_admin(self, user_id: str) -> Optional[str]:
+        uid = str(user_id or "").strip()
+        if not uid:
+            return None
+        with self._lock:
+            store = self._data.setdefault("bot_admins", {})
+            popped = store.pop(uid, None)
+            if popped is not None:
+                self._save_locked()
+                return str(popped.get("name") or uid) if isinstance(popped, dict) else uid
+            return None
+
+    def list_bot_admins(self) -> List[Tuple[str, str]]:
+        with self._lock:
+            store = self._data.get("bot_admins") or {}
+            return [
+                (uid, str(info.get("name") or uid) if isinstance(info, dict) else uid)
+                for uid, info in store.items()
+            ]
+
+    # -- Per-Room Warning System ($warn / $unwarn / $warns / $clearwarns) --
+
+    def add_warning(self, room_id: str, user_id: str, display_name: str, reason: str = "") -> int:
+        with self._lock:
+            rooms = self._data.setdefault("warnings", {})
+            room_map = rooms.setdefault(str(room_id), {})
+            entry = room_map.setdefault(
+                str(user_id), {"name": display_name or str(user_id), "items": []}
+            )
+            if display_name:
+                entry["name"] = display_name
+            entry["items"].append({
+                "reason": reason or "بدون دلیل",
+                "at": time.strftime("%m-%d %H:%M"),
+            })
+            count = len(entry["items"])
+            self._save_locked()
+            return count
+
+    def remove_warning(self, room_id: str, user_id: str) -> int:
+        with self._lock:
+            rooms = self._data.setdefault("warnings", {})
+            room_map = rooms.get(str(room_id))
+            if not isinstance(room_map, dict):
+                return 0
+            entry = room_map.get(str(user_id))
+            if not isinstance(entry, dict) or not entry.get("items"):
+                return 0
+            entry["items"].pop()
+            rem = len(entry["items"])
+            if rem == 0:
+                room_map.pop(str(user_id), None)
+            self._save_locked()
+            return rem
+
+    def clear_warnings(self, room_id: str, user_id: str) -> None:
+        with self._lock:
+            rooms = self._data.get("warnings")
+            if isinstance(rooms, dict) and str(room_id) in rooms:
+                if str(user_id) in rooms[str(room_id)]:
+                    rooms[str(room_id)].pop(str(user_id), None)
+                    self._save_locked()
+
+    def get_warnings(self, room_id: str, user_id: str) -> List[Dict[str, str]]:
+        with self._lock:
+            rooms = self._data.get("warnings") or {}
+            entry = (rooms.get(str(room_id)) or {}).get(str(user_id))
+            if isinstance(entry, dict) and isinstance(entry.get("items"), list):
+                return list(entry["items"])
+            return []
 
 
 # ===========================================================================

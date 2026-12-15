@@ -188,7 +188,11 @@ class BotConfig:
             depth=None,
         )
 
-        default_sf = str(ROOT / "stockfish" / "stockfish.exe")
+        linux_sf = next(
+            (p for p in ("/usr/games/stockfish", "/usr/bin/stockfish") if Path(p).is_file()),
+            None,
+        )
+        default_sf = linux_sf or str(ROOT / "stockfish" / "stockfish.exe")
         sf_env = os.getenv("STOCKFISH_PATH", default_sf).strip()
         sf_path = str((ROOT / sf_env).resolve()) if not Path(sf_env).is_absolute() else sf_env
 
