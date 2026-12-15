@@ -1,4 +1,4 @@
-"""Fun utility commands: $dice, $flip, Smart AI $8ball (1,472 answers), $fal & 10 fun games."""
+"""Fun utility commands: $dice, $flip, Smart AI $8ball (1,100+ answers + Factual Guard), $fal & 10 fun commands."""
 from __future__ import annotations
 
 import hashlib
@@ -9,7 +9,7 @@ from typing import Deque, List, Optional, Sequence, Tuple
 
 from vasl.utils import normalize_digits
 
-from offline_ai import OFFLINE_AI, ORACLE_TOTAL_COUNT, safe_calc
+from smart_ai import ORACLE_TOTAL_COUNT, SMART_AI, safe_calc
 
 SHIP_COMMANDS = {"ship", "عشق", "سازگاری", "مچ"}
 RATE_COMMANDS = {"rate", "امتیاز", "نمره"}
@@ -48,12 +48,12 @@ def cmd_8ball(args: List[str], prefix: str = "$") -> str:
     question = " ".join(args).strip()
     if not question:
         return (
-            f"🔮 پیشگوی هوشمند ({ORACLE_TOTAL_COUNT:,}+ جواب آفلاین)!\n"
+            f"🔮 پیشگوی هوشمند ({ORACLE_TOTAL_COUNT:,}+ جواب + پاسخ واقعی به سوالات علمی/عمومی)!\n"
             f"سوالت را بعد از دستور بنویس. مثال:\n"
             f"{prefix}8ball امروز برنده میشم؟\n"
             f"{prefix}8ball پیتزا بخورم یا برگر؟"
         )
-    answer = OFFLINE_AI.answer_oracle(question)
+    answer = SMART_AI.answer_oracle(question)
     return f"🔮 پیشگو:\n❓ {question}\n💬 {answer}"
 
 

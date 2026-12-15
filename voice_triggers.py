@@ -17,7 +17,6 @@ VOICE_LIST_COMMANDS = {"voices", "ویسها", "ویس‌ها", "صداها"}
 ADD_VOICE_COMMANDS = {"addvoice", "افزودن_ویس", "ویس_جدید"}
 DEL_VOICE_COMMANDS = {"delvoice", "remvoice", "حذف_ویس"}
 VOICE_TOGGLE_COMMANDS = {"voice", "ویس"}
-SFX_COMMANDS = {"sfx", "صدا", "پخش_صدا", "افکت"}
 
 _ARABIC_CHAR_MAP = str.maketrans({
     "ي": "ی",
@@ -495,46 +494,3 @@ class VoiceTriggerManager:
 
         self.log(f"[voice] Removed trigger {removed.trigger_id!r}")
         return f"🗑️ ویس «{removed.trigger_id}» از لیست حذف شد."
-
-    def play_by_name(self, msg: Message, query: str) -> Optional[str]:
-        """Play a voice/SFX trigger on demand via $sfx <name/keyword>."""
-        q = normalize_trigger_text(query)
-        with self._lock:
-            triggers = list(self._triggers)
-        if not q:
-            names = " , ".join(t.trigger_id for t in triggers[:25])
-            return (
-                f"🔊 پخش دستی ویس و افکت میم (SFX)\n\n"
-                f"📌 مثال: `{self.prefix}sfx vineboom` یا `{self.prefix}sfx rizz`\n"
-                f"🎙️ صداهای موجود ({len(triggers)} مورد):\n{names}"
-            )
-        chosen: Optional[VoiceTrigger] = None
-        for t in triggers:
-            if normalize_trigger_text(t.trigger_id) == q or any(
-                normalize_trigger_text(k) == q for k in t.keywords
-            ):
-                chosen = t
-                break
-        if chosen is None:
-            for t in triggers:
-                if q in normalize_trigger_text(t.trigger_id) or any(
-                    q in normalize_trigger_text(k) for k in t.keywords
-                ):
-                    chosen = t
-                    break
-        if chosen is None:
-            return f"❌ افکت یا ویسی با نام «{query}» پیدا نشد! برای لیست کامل بزن `{self.prefix}voices`."
-
-        audio_path = self.voices_dir / chosen.filename
-        if not audio_path.is_file():
-            return f"❌ فایل صوتی `{chosen.filename}` روی سرور پیدا نشد."
-
-        target_reply_id = _extract_reply_message_id(msg.reply_to) or msg.message_id
-        threading.Thread(
-            target=self._send_voice_worker,
-            args=(msg.room_id, audio_path, chosen.trigger_id, target_reply_id),
-            name=f"sfx-{chosen.trigger_id[:12]}",
-            daemon=True,
-        ).start()
-        return None
-

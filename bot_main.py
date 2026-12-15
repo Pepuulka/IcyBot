@@ -45,7 +45,7 @@ from fun_commands import (
     format_fal_text,
     pick_fal_fortune,
 )
-from offline_ai import AI_COMMANDS, CALC_COMMANDS, OFFLINE_AI
+from smart_ai import AI_COMMANDS, CALC_COMMANDS, SMART_AI
 from game_manager import GameManager
 from info_commands import InfoCommands, _user_id
 from log_channel import ChannelLogger
@@ -80,7 +80,6 @@ from community_features import (
 from voice_triggers import (
     ADD_VOICE_COMMANDS,
     DEL_VOICE_COMMANDS,
-    SFX_COMMANDS,
     VOICE_LIST_COMMANDS,
     VOICE_TOGGLE_COMMANDS,
     VoiceTriggerManager,
@@ -983,20 +982,11 @@ class VaslAllInOneBot:
                     self.send_text(room_id, f"🧹 تمام اخطارهای «{name}» در این گروه پاک شد.", ttl=15.0)
                     return
 
-            # --- $sfx (On-Demand Meme Sound Effects & Voices) ---
-            if self.voices is not None and cmd in SFX_COMMANDS:
-                if not self._check_cooldown(msg.sender_id, "sfx", 3.0):
-                    return
-                res = self.voices.play_by_name(msg, " ".join(args))
-                if res:
-                    self.send_text(room_id, res, ttl=25.0)
-                return
-
-            # --- $ai (Offline Lightweight AI <10 MB RAM) & $calc ---
+            # --- $ai (Hybrid Smart AI <20 MB RAM) & $calc ---
             if cmd in AI_COMMANDS:
-                if not self._check_cooldown(msg.sender_id, "ai", 1.5):
+                if not self._check_cooldown(msg.sender_id, "ai", 2.0):
                     return
-                ans = OFFLINE_AI.chat(
+                ans = SMART_AI.chat(
                     " ".join(args),
                     user_id=msg.sender_id,
                     user_name=msg.sender_name or "",
@@ -1360,7 +1350,8 @@ class VaslAllInOneBot:
             ttl_seconds=self.config.menu_ttl_seconds,
             logger=self.log,
         )
-        OFFLINE_AI.prefix = self.prefix
+        SMART_AI.prefix = self.prefix
+        SMART_AI.log = self.log
         self.store = BotDataStore(Path(__file__).resolve().parent / "data" / "bot_data.json", logger=self.log)
         self.chess_stats = ChessStatsManager(self.store, prefix=self.prefix)
         self.quiz = QuizManager(self.store, self.send_text, prefix=self.prefix, logger=self.log)
