@@ -15,7 +15,7 @@ def build_menu_texts(prefix: str = "$") -> Dict[str, str]:
     p = prefix
     return {
         "main": (
-            "📖 راهنمای ربات IcyBot v4.1\n\n"
+            "📖 راهنمای ربات IcyBot v5.0\n\n"
             "لطفاً بخش مورد نظر را انتخاب کنید:\n"
             "1️⃣ اطلاعات، هوش مصنوعی و ابزار — ۱۳ دستور\n"
             "2️⃣ بازی و سرگرمی — ۳۰ دستور\n"
@@ -25,7 +25,7 @@ def build_menu_texts(prefix: str = "$") -> Dict[str, str]:
         ),
         "info": (
             "ℹ️ اطلاعات، هوش مصنوعی و ابزار\n\n"
-            f"{p}ai <سوال/چت> | هوش مصنوعی فارسی (ویکی‌پدیا + ریاضی + LLM)\n"
+            f"{p}ai <سوال/چت> | هوش مصنوعی فارسی متصل به API (Gemini / Groq)\n"
             f"{p}calc <عبارت> | ماشین‌حساب سریع (مثل {p}calc 15% از 2400)\n"
             f"{p}help | راهنما\n"
             f"{p}ping | پینگ\n"
@@ -46,7 +46,7 @@ def build_menu_texts(prefix: str = "$") -> Dict[str, str]:
             f"{p}play [سطح] | پیوستن به بازی (ریپلای روی دعوت بازی)\n"
             f"{p}chess [e/m/h/g] | شطرنج Stockfish (یا {p}p e / m / h / g)\n"
             f"{p}xo / {p}connect4 / {p}memory / {p}rps | دوز، ۴تایی، حافظه، سنگ‌کاغذقیچی\n"
-            f"{p}8ball <سوال> | پیشگوی هوشمند AI (۱٬۱۰۰+ جواب + پاسخ واقعی)\n"
+            f"{p}8ball <سوال> | پیشگوی هوشمند متصل به هوش مصنوعی API\n"
             f"{p}fal | فال حافظ تصویری\n"
             f"{p}quiz | مسابقه سرعتی و معما (و {p}quiztop)\n"
             f"{p}ship [نفر۱ نفر۲] | عشق‌سنجی درصددار 💘\n"
@@ -185,26 +185,30 @@ class MenuManager:
         if choice == "0":
             with self._lock:
                 popped = self._states.pop(key, None)
-            if popped:
-                self._delete_safely(popped.message_id)
+            if popped and popped.message_id:
+                threading.Thread(
+                    target=self._delete_safely,
+                    args=(popped.message_id,),
+                    daemon=True,
+                ).start()
             return True
 
-        if choice == "9":
-            if state.page != "main":
-                self._show_page(room_id, sender_id, "main")
-                return True
-            return False
+        target_page: Optional[str] = None
+        if choice == "9" and state.page != "main":
+            target_page = "main"
+        elif choice == "1" and state.page == "main":
+            target_page = "info"
+        elif choice == "2" and state.page == "main":
+            target_page = "games"
+        elif choice == "3" and state.page == "main":
+            target_page = "mod"
 
-        if choice == "1" and state.page == "main":
-            self._show_page(room_id, sender_id, "info")
-            return True
-
-        if choice == "2" and state.page == "main":
-            self._show_page(room_id, sender_id, "games")
-            return True
-
-        if choice == "3" and state.page == "main":
-            self._show_page(room_id, sender_id, "mod")
+        if target_page is not None:
+            threading.Thread(
+                target=self._show_page,
+                args=(room_id, sender_id, target_page),
+                daemon=True,
+            ).start()
             return True
 
         return False

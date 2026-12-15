@@ -144,9 +144,6 @@ class BotConfig:
 
     # Rooms & Log Channel
     rooms: List[str]  # Empty => auto-discover all groups & PVs
-    log_channel: str
-    log_channel_enabled: bool
-    log_flush_seconds: float
 
     # Stockfish Chess Engine (Low-resource shared engine)
     stockfish_path: str
@@ -207,9 +204,6 @@ class BotConfig:
             owner_usernames=_parse_csv_set("OWNER_USERNAMES", default="iqleft", lowercase=True),
             bot_admins=_parse_csv_set("BOT_ADMINS", default=""),
             rooms=_parse_rooms(),
-            log_channel=os.getenv("LOG_CHANNEL", "").strip(),
-            log_channel_enabled=_env_bool("LOG_CHANNEL_ENABLED", True),
-            log_flush_seconds=_env_float("LOG_FLUSH_SECONDS", 4.0, minimum=2.0),
             stockfish_path=sf_path,
             engine_threads=_env_int("ENGINE_THREADS", 2, minimum=1),
             engine_hash_mb=_env_int("ENGINE_HASH_MB", 128, minimum=16),
@@ -219,7 +213,7 @@ class BotConfig:
             manual_invite_level=os.getenv("MANUAL_INVITE_LEVEL", "g").strip().lower() or "g",
             max_concurrent_chess=_env_int("MAX_CONCURRENT_CHESS_GAMES", 3, minimum=3),
             poll_seconds=_env_float("POLL_SECONDS", 1.2, minimum=0.6),
-            send_gap=_env_float("SEND_GAP_SECONDS", 1.5, minimum=0.3),
+            send_gap=_env_float("SEND_GAP_SECONDS", 2.2, minimum=0.5),
             invite_timeout_seconds=_env_float("INVITE_TIMEOUT_SECONDS", 210.0, minimum=30.0),
             room_refresh_seconds=_env_float("ROOM_REFRESH_SECONDS", 45.0, minimum=15.0),
             menu_ttl_seconds=_env_float("MENU_TTL_SECONDS", 240.0, minimum=30.0),

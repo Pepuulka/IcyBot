@@ -9,7 +9,7 @@ from typing import Deque, List, Optional, Sequence, Tuple
 
 from vasl.utils import normalize_digits
 
-from smart_ai import ORACLE_TOTAL_COUNT, SMART_AI, safe_calc
+from smart_ai import SMART_AI, safe_calc
 
 SHIP_COMMANDS = {"ship", "عشق", "سازگاری", "مچ"}
 RATE_COMMANDS = {"rate", "امتیاز", "نمره"}
@@ -48,7 +48,7 @@ def cmd_8ball(args: List[str], prefix: str = "$") -> str:
     question = " ".join(args).strip()
     if not question:
         return (
-            f"🔮 پیشگوی هوشمند ({ORACLE_TOTAL_COUNT:,}+ جواب + پاسخ واقعی به سوالات علمی/عمومی)!\n"
+            f"🔮 پیشگوی هوشمند متصل به هوش مصنوعی!\n"
             f"سوالت را بعد از دستور بنویس. مثال:\n"
             f"{prefix}8ball امروز برنده میشم؟\n"
             f"{prefix}8ball پیتزا بخورم یا برگر؟"

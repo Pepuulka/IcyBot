@@ -48,7 +48,6 @@ from fun_commands import (
 from smart_ai import AI_COMMANDS, CALC_COMMANDS, SMART_AI
 from game_manager import GameManager
 from info_commands import InfoCommands, _user_id
-from log_channel import ChannelLogger
 from menu_handler import MenuManager
 from pathlib import Path
 from mod_commands import MOD_COMMAND_NAMES, ModerationCommands
@@ -111,7 +110,6 @@ class VaslAllInOneBot:
         self.owner_usernames: Set[str] = set(config.owner_usernames)
 
         self.rt: Optional[Realtime] = None
-        self.channel_logger: Optional[ChannelLogger] = None
         self.info: Optional[InfoCommands] = None
         self.menu: Optional[MenuManager] = None
         self.games: Optional[GameManager] = None
@@ -148,10 +146,7 @@ class VaslAllInOneBot:
     def log(self, *args: Any) -> None:
         stamp = time.strftime("%H:%M:%S")
         line = f"[{stamp}] " + " ".join(str(a) for a in args)
-        if self.channel_logger is not None:
-            self.channel_logger.emit(line)
-        else:
-            print(line, flush=True)
+        print(line, flush=True)
 
     def get_room_name(self, room_id: str) -> str:
         name = self._room_names.get(room_id)
@@ -246,11 +241,9 @@ class VaslAllInOneBot:
         return "", ""
 
     def _can_delete(self, msg: Message) -> bool:
-        if self.is_owner(msg):
+        if self.is_bot_admin(msg):
             return True
         if msg.sender_id == self.my_id:
-            return True
-        if msg.sender_id in self.config.bot_admins:
             return True
         return False
 
@@ -274,12 +267,6 @@ class VaslAllInOneBot:
         if self.games is not None:
             try:
                 self.games.shutdown_all()
-            except Exception:
-                pass
-
-        if self.channel_logger is not None:
-            try:
-                self.channel_logger.stop()
             except Exception:
                 pass
 
@@ -565,7 +552,7 @@ class VaslAllInOneBot:
             if dq is not None:
                 self._own_history[room_id] = deque(
                     (item for item in dq if item[1] not in deleted_set),
-                    maxlen=250,
+                    maxlen=120,
                 )
 
         self.log(f"[delete] Deleted {deleted_ok}/{len(targets)} bot message(s) in {room_id}.")
@@ -590,9 +577,6 @@ class VaslAllInOneBot:
                                 self._room_names[rid_str] = rname
             except Exception as exc:
                 self.log(f"[rooms] my_rooms() failed: {exc}")
-
-        if self.channel_logger and self.channel_logger.room_id:
-            room_ids.append(self.channel_logger.room_id)
 
         return list(dict.fromkeys(room_ids))
 
@@ -698,15 +682,6 @@ class VaslAllInOneBot:
                         )
                     return
 
-            # Avoid feedback loops on bot's own log channel messages
-            if (
-                self.channel_logger
-                and self.channel_logger.room_id
-                and msg.room_id == self.channel_logger.room_id
-                and msg.sender_id == self.my_id
-            ):
-                return
-
             if self._allowed_rooms and msg.room_id not in self._allowed_rooms:
                 return
 
@@ -757,29 +732,38 @@ class VaslAllInOneBot:
             if not raw_text:
                 return
 
-            # 3. Interactive menu number selection (1, 2, 3, 9, 0 — Persian or ASCII digits)
-            if self.menu is not None and self.menu.handle_number_input(
-                msg.room_id, msg.sender_id, raw_text
-            ):
-                return
-
-            # 4. Strict prefix command dispatch (default "$")
+            # 3. Strict prefix command dispatch (default "$")
             parsed = self._parse_command(raw_text)
             if parsed is None:
-                # 4.5 Direct "who are you" reply -> "ربات iqleft"
+                # 3.5 Active quiz answer check FIRST (so quiz numbers 1-4 never conflict with $help menu)
+                quiz_active = False
+                if self.quiz is not None and msg.sender_id != self.my_id:
+                    quiz_active = self.quiz.has_active_quiz(msg.room_id)
+                    if quiz_active and self.quiz.check_answer(msg):
+                        return
+
+                # 4. Interactive menu number selection (only when no quiz is active in this room)
+                if not quiz_active and self.menu is not None and self.menu.handle_number_input(
+                    msg.room_id, msg.sender_id, raw_text
+                ):
+                    return
+
+                # 4.5 Direct "who are you" reply -> "ربات iqleft" (non-blocking)
                 if msg.sender_id != self.my_id and re.search(r"\bwho\s+are\s+you\b", raw_text, re.I):
                     if self._check_cooldown(msg.room_id, "who_are_you", 5.0):
-                        self.send_text(msg.room_id, "ربات iqleft")
+                        threading.Thread(
+                            target=self.send_text,
+                            args=(msg.room_id, "ربات iqleft"),
+                            daemon=True,
+                        ).start()
                     return
-                # 5. Active quiz answer check (non-command messages)
-                if self.quiz is not None and msg.sender_id != self.my_id:
-                    if self.quiz.check_answer(msg):
-                        return
-                # 6. Keyword-triggered voice auto-responder
+
+                # 5. Keyword-triggered voice auto-responder
                 voiced = False
                 if self.voices is not None and msg.sender_id != self.my_id:
                     voiced = self.voices.handle_text_message(msg)
-                # 7. Silent Auto-React (only if no voice was triggered)
+
+                # 6. Silent Auto-React (only if enabled in this room and no voice was triggered)
                 if not voiced and self.autoreact is not None and msg.sender_id != self.my_id:
                     self.autoreact.maybe_react(msg)
                 return
@@ -948,7 +932,22 @@ class VaslAllInOneBot:
                     return
 
                 if cmd in WARN_COMMANDS:
-                    reason_args = args if msg.reply_to else args[1:]
+                    reply_has_uid = bool(
+                        isinstance(msg.reply_to, dict)
+                        and (
+                            msg.reply_to.get("userId")
+                            or msg.reply_to.get("senderId")
+                            or (
+                                isinstance(msg.reply_to.get("sender"), dict)
+                                and (
+                                    msg.reply_to["sender"].get("userId")
+                                    or msg.reply_to["sender"].get("_id")
+                                    or msg.reply_to["sender"].get("id")
+                                )
+                            )
+                        )
+                    )
+                    reason_args = args if reply_has_uid else args[1:]
                     reason = " ".join(reason_args).strip() or "عدم رعایت قوانین گروه"
                     count = self.store.add_warning(room_id, uid, name, reason)
                     if count >= 3:
@@ -1085,7 +1084,7 @@ class VaslAllInOneBot:
 
             # --- Admin Toggles: $autoreact, $welcome, $antispam, $antilink ---
             if cmd in (AUTOREACT_COMMANDS | WELCOME_COMMANDS | ANTISPAM_COMMANDS | ANTILINK_COMMANDS):
-                if not (self.is_owner(msg) or (self.mod is not None and self.mod._sender_is_allowed(msg))):
+                if not (self.is_bot_admin(msg) or (self.mod is not None and self.mod._sender_is_allowed(msg))):
                     self.send_text(room_id, "⛔ فقط ادمین گروه یا صاحب ربات می‌تواند این تنظیم را تغییر دهد.", ttl=8.0)
                     return
                 arg = (args[0].lower() if args else "").strip()
@@ -1131,7 +1130,7 @@ class VaslAllInOneBot:
                 return
 
             if self.voices is not None and cmd in VOICE_TOGGLE_COMMANDS:
-                if not (self.is_owner(msg) or (self.mod is not None and self.mod._sender_is_allowed(msg))):
+                if not (self.is_bot_admin(msg) or (self.mod is not None and self.mod._sender_is_allowed(msg))):
                     self.send_text(room_id, "⛔ فقط صاحب ربات یا ادمین گروه می‌تواند ویس خودکار را روشن/خاموش کند.", ttl=8.0)
                     return
                 arg = (args[0].lower() if args else "").strip()
@@ -1330,16 +1329,6 @@ class VaslAllInOneBot:
         enable_utf8_console()
         self.authenticate()
 
-        self.channel_logger = ChannelLogger(
-            self.client,
-            self.config.log_channel,
-            enabled=self.config.log_channel_enabled,
-            flush_seconds=self.config.log_flush_seconds,
-        )
-        log_room_id = self.channel_logger.start()
-        if log_room_id:
-            self.log(f"[log-channel] Mirroring CMD logs to room: {log_room_id}")
-
         self._resolve_owner_identities()
 
         self.info = InfoCommands(self.client, prefix=self.prefix, logger=self.log)
@@ -1355,7 +1344,7 @@ class VaslAllInOneBot:
         self.store = BotDataStore(Path(__file__).resolve().parent / "data" / "bot_data.json", logger=self.log)
         self.chess_stats = ChessStatsManager(self.store, prefix=self.prefix)
         self.quiz = QuizManager(self.store, self.send_text, prefix=self.prefix, logger=self.log)
-        self.autoreact = AutoReactManager(self.client, self.store, default_enabled=True, logger=self.log)
+        self.autoreact = AutoReactManager(self.client, self.store, default_enabled=False, logger=self.log)
         self.welcome = WelcomeManager(
             self.client,
             self.store,
@@ -1392,7 +1381,7 @@ class VaslAllInOneBot:
             self.client,
             self.store,
             self.send_text,
-            is_exempt_fn=lambda m: self.is_owner(m) or m.sender_id == self.my_id or (self.mod is not None and self.mod._sender_is_allowed(m)),
+            is_exempt_fn=lambda m: self.is_bot_admin(m) or m.sender_id == self.my_id or (self.mod is not None and self.mod._sender_is_allowed(m)),
             logger=self.log,
         )
         self.music_suggest = MusicSuggestManager(
@@ -1453,10 +1442,11 @@ class VaslAllInOneBot:
         if not self.config.rooms:
             threading.Thread(target=self._room_refresh_loop, daemon=True).start()
 
+        ai_provs = ", ".join(SMART_AI.configured_providers()) or "NONE"
         self.log(
             f"[bot] Vasl All-in-One Bot LIVE! prefix={self.prefix!r} | "
             f"bot={self.my_name or self.my_id} | chess_limit={self.config.max_concurrent_chess} | "
-            f"mod={'ON' if self.config.enable_moderation else 'OFF'}"
+            f"mod={'ON' if self.config.enable_moderation else 'OFF'} | ai_apis={ai_provs}"
         )
         try:
             self.rt.run_forever()
@@ -1468,8 +1458,6 @@ class VaslAllInOneBot:
                 self.reminders.shutdown()
             if self.games is not None:
                 self.games.shutdown_all()
-            if self.channel_logger is not None:
-                self.channel_logger.stop()
             if self.rt is not None:
                 self.rt.close()
             self.client.close()

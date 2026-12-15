@@ -395,45 +395,61 @@ class QuizManager:
         self._active: Dict[str, ActiveQuiz] = {}
         self._recent_idx: Deque[int] = deque(maxlen=15)
 
+    def has_active_quiz(self, room_id: str) -> bool:
+        with self._lock:
+            existing = self._active.get(room_id)
+            if existing is None:
+                return False
+            if time.monotonic() >= existing.expires_at:
+                self._active.pop(room_id, None)
+                return False
+            return True
+
     def start_quiz(self, room_id: str) -> None:
         with self._lock:
             existing = self._active.get(room_id)
             if existing is not None and time.monotonic() < existing.expires_at:
-                self.send_fn(
-                    room_id,
-                    "⏳ یک مسابقه در این چت در حال اجراست! اول به سوال فعلی جواب بده.",
-                    ttl=8.0,
-                )
-                return
-
-            pool = [i for i in range(len(_QUIZ_BANK)) if i not in self._recent_idx]
-            pick_i = random.choice(pool or list(range(len(_QUIZ_BANK))))
-            self._recent_idx.append(pick_i)
-            q_text, options, correct_idx, accepted_raw, pts = _QUIZ_BANK[pick_i]
-
-            accepted = {_norm(a) for a in accepted_raw}
-            if options and 1 <= correct_idx <= len(options):
-                display_ans = f"{correct_idx}) {options[correct_idx - 1]}"
-                accepted.add(str(correct_idx))
-                accepted.add(_norm(options[correct_idx - 1]))
+                already_active = True
             else:
-                display_ans = accepted_raw[0]
+                already_active = False
+                if existing is not None and existing.timer is not None:
+                    existing.timer.cancel()
+                pool = [i for i in range(len(_QUIZ_BANK)) if i not in self._recent_idx]
+                pick_i = random.choice(pool or list(range(len(_QUIZ_BANK))))
+                self._recent_idx.append(pick_i)
+                q_text, options, correct_idx, accepted_raw, pts = _QUIZ_BANK[pick_i]
 
-            quiz = ActiveQuiz(
-                room_id=room_id,
-                question=q_text,
-                options=options,
-                correct_idx=correct_idx,
-                accepted=accepted,
-                display_answer=display_ans,
-                points=pts,
-                expires_at=time.monotonic() + self.duration_seconds,
+                accepted = {_norm(a) for a in accepted_raw}
+                if options and 1 <= correct_idx <= len(options):
+                    display_ans = f"{correct_idx}) {options[correct_idx - 1]}"
+                    accepted.add(str(correct_idx))
+                    accepted.add(_norm(options[correct_idx - 1]))
+                else:
+                    display_ans = accepted_raw[0]
+
+                quiz = ActiveQuiz(
+                    room_id=room_id,
+                    question=q_text,
+                    options=options,
+                    correct_idx=correct_idx,
+                    accepted=accepted,
+                    display_answer=display_ans,
+                    points=pts,
+                    expires_at=time.monotonic() + self.duration_seconds,
+                )
+                timer = threading.Timer(self.duration_seconds, self._on_timeout, args=(room_id, quiz))
+                timer.daemon = True
+                quiz.timer = timer
+                self._active[room_id] = quiz
+                timer.start()
+
+        if already_active:
+            self.send_fn(
+                room_id,
+                "⏳ یک مسابقه در این چت در حال اجراست! اول به سوال فعلی جواب بده.",
+                ttl=8.0,
             )
-            timer = threading.Timer(self.duration_seconds, self._on_timeout, args=(room_id, quiz))
-            timer.daemon = True
-            quiz.timer = timer
-            self._active[room_id] = quiz
-            timer.start()
+            return
 
         if options:
             opt_lines = "\n".join(f"{i}️⃣ {opt}" for i, opt in enumerate(options, 1))
@@ -485,13 +501,17 @@ class QuizManager:
         name = msg.sender_name or msg.sender_id or "کاربر"
         total_pts, total_wins = self.store.add_quiz_points(msg.sender_id, name, quiz.points)
         self.log(f"[quiz] Winner in {room_id}: {name} ({msg.sender_id}) +{quiz.points}pts")
-        self.send_fn(
-            room_id,
+        win_text = (
             f"🏆 آفرین «{name}»! جواب درست بود!\n"
             f"✅ پاسخ: {quiz.display_answer}\n"
-            f"⭐ +{quiz.points} امتیاز | مجموع امتیازت: {total_pts} ({total_wins} برد)",
-            ttl=25.0,
+            f"⭐ +{quiz.points} امتیاز | مجموع امتیازت: {total_pts} ({total_wins} برد)"
         )
+        threading.Thread(
+            target=self.send_fn,
+            args=(room_id, win_text),
+            kwargs={"ttl": 25.0},
+            daemon=True,
+        ).start()
         return True
 
     def format_leaderboard(self) -> str:
@@ -499,7 +519,7 @@ class QuizManager:
         if not top:
             return f"🏆 هنوز کسی در مسابقات امتیاز نگرفته!\nبرای شروع بنویس: {self.prefix}quiz"
         medals = ("🥇", "🥈", "🥉")
-        lines = ["🏆 برترین‌های مسابقه سرعتی ($quiz):", ""]
+        lines = [f"🏆 برترین‌های مسابقه سرعتی ({self.prefix}quiz):", ""]
         for idx, entry in enumerate(top, 1):
             badge = medals[idx - 1] if idx <= 3 else f"{idx}."
             lines.append(
@@ -1183,7 +1203,7 @@ class AuraManager:
             return f"✨ هنوز کسی هاله‌ش رو چک نکرده! بزن: {self.prefix}aura"
         items.sort(key=lambda x: x[1], reverse=True)
         medals = ("🥇", "🥈", "🥉")
-        lines = ["✨ برترین هاله‌های گروه ($aura):", ""]
+        lines = [f"✨ برترین هاله‌های گروه ({self.prefix}aura):", ""]
         for idx, (name, total) in enumerate(items[:10], 1):
             badge = medals[idx - 1] if idx <= 3 else f"{idx}."
             lines.append(f"{badge} {name} — ⚡ {total} Aura")
