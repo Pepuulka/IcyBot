@@ -1,159 +1,33 @@
-<div align="center">
+# ❄️ IcyBot v5.0
 
-# 🤖 Vasl All-in-One Bot + Stockfish Chess Engine
+![Version](https://img.shields.io/badge/version-5.0-blue?style=for-the-badge)
+![Status](https://img.shields.io/badge/status-active-success?style=for-the-badge)
+![Hosting](https://img.shields.io/badge/Hosted%20on-Railway-0B0D0E?style=for-the-badge&logo=railway&logoColor=white)
 
-**بات همه‌کاره، مدیریتی و گیمینگ برای پلتفرم وصل (vasl.social)**  
-
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)
-![Stockfish](https://img.shields.io/badge/Chess-Stockfish%20UCI-2EA043?style=flat-square)
-![Prefix](https://img.shields.io/badge/Prefix-%24-F59E0B?style=flat-square)
-![Platform](https://img.shields.io/badge/Platform-Vasl.social-8B5CF6?style=flat-square)
-![License](https://img.shields.io/badge/License-MIT-3B82F6?style=flat-square)
-
-</div>
+**IcyBot** is a lightweight, fast, and modern Discord bot rebuilt from the ground up in **v5.0** with a clean, **API-driven architecture**. Designed for seamless server moderation and AI-powered user interaction without heavy local dependencies.
 
 ---
 
-## ✨ ویژگی‌های کلیدی
+## ✨ Key Features
 
-- **💲 پیشوند اختصاصی `$`** — تمام دستورات با `$` اجرا می‌شوند (`$help`، `$cm`، `$p g`، `$KILL`) تا در گروه‌های شلوغ هیچ تداخلی با ربات‌های دیگر (`!` یا `.`) ایجاد نشود.
-- **📖 منوی تعاملی شماره‌ای (`$help`)** — با انتخاب هر بخش (`1`، `2`، `3`، `9` بازگشت، `0` بستن)، پیام منوی قبلی به‌صورت خودکار حذف می‌شود (پشتیبانی کامل از اعداد فارسی و انگلیسی).
-- **♟️ موتور شطرنج Stockfish (حداقل ۳ بازی هم‌زمان + ۴ سطح قدرت)** — ارسال کارت دعوت در **دقیقاً همان گروه یا PV**، پشتیبانی از `$p` / `$chess` و پیوستن به بازی با ریپلای `$play`، به همراه `$cm` برای مشاهده زنده بازی‌های فعال، **موتور مشترک کم‌مصرف** (`Hash=128MB`، اولویت CPU پایین `BelowNormal`، خواب خودکار پس از ۶۰ ثانیه بیکاری برای ۰ مگابایت رم و رد کردن حرکت‌های اجباری).
-- **🎮 هوش مصنوعی قدرتمند ۵ بازی بومی وصل** — دوز شکست‌ناپذیر (`$xo` با Alpha-Beta Minimax)، چهار در یک ردیف سطح مسابقات (`$connect4` با موتور Bitboard عمق ۷)، کارت حافظه با حافظه کامل نوبت حریف (`$memory`)، سنگ کاغذ قیچی تطبیقی (`$rps`) و شطرنج (`$chess`).
-- **🛡️ مدیریت کامل گروه (Moderation)** — اخراج، بن، رفع بن، سکوت زمان‌دار و دائمی، محدودیت محتوا، ارتقا/عزل ادمین، تنظیم لقب، قفل و باز کردن گروه، پین/آنپین و پاکسازی پیام‌های عضو با بررسی fail-closed دسترسی ادمین.
-- **🧹 چت تمیز و بدون شلوغی** — حذف خودکار پیام‌های اطلاع‌رسانی بازی بعد از ۲۰ ثانیه (`GAME_NOTICE_TTL_SECONDS`) + دستور `$delete N` برای پاک کردن آخرین `N` پیام ربات.
-- **🛑 خاموش‌سازی فوری و بدون سوال (`$KILL`)** — اختصاصی برای صاحب ربات (`OWNER_USER_IDS`) جهت خاموش کردن آنی ربات از هر گروه، PV یا کانال لاگ.
+- 🤖 **AI Integration (`$ai`)**: Direct API-based AI responses for smart conversations and assistance.
+- 🎱 **Interactive Fun (`$8ball`)**: Instant magic 8-ball responses powered by the new API architecture.
+- 🛡️ **Moderation & Warning System**: Built-in warning management to keep your server organized.
+- 🧭 **Interactive Menu Navigation**: Smooth, user-friendly command menus for easy access to features.
+- ⚡ **Lightweight Architecture**: Stripped of heavy offline components (like local sound effects and bulky log channels) for maximum uptime and speed.
 
 ---
 
-## 📋 فهرست کامل دستورات
+## 🚀 Getting Started
 
-### ۱. اطلاعات و ابزار
+### Prerequisites
+- Python 3.10+ (or Node.js, depending on your runtime)
+- A Discord Bot Token
+- Required API Keys for AI features
 
-| دستور | عملکرد |
-| :--- | :--- |
-| `$help` | نمایش منوی تعاملی شماره‌ای |
-| `$ping` | تست آنلاین بودن و نمایش پینگ سرور |
-| `$info` | نمایش اطلاعات گروه، تعداد اعضا و وضعیت قفل |
-| `$me` | نمایش اطلاعات و نقش شما در روم فعلی |
-| `$members` | لیست اعضای روم همراه با نشان مالک/ادمین |
-| `$online` | لیست اعضای آنلاین/فعال |
-| `$profile [نام/ریپلای]` | مشاهده پروفایل خود یا کاربر دیگر |
-| `$top` | لیست برترین روم‌های وصل |
-| `$whois <نام>` | جستجو و نمایش مشخصات کاربر |
-| `$link` | دریافت لینک روم فعلی |
-| `$delete <تعداد>` | حذف آخرین پیام‌های ربات در روم فعلی (فقط صاحب ربات و `BOT_ADMINS`) |
+### Installation
 
-### ۲. بازی و سرگرمی
-
-| دستور | عملکرد |
-| :--- | :--- |
-| `$cm` | نمایش لیست زنده تمام بازی‌های فعال و دعوت‌های در انتظار (همراه با ظرفیت شطرنج) |
-| `$play [e/m/h/g]` | ریپلای روی دعوت بازی (یا بازی فعال) برای پیوستن ربات |
-| `$p` / `$p m` / `$chess` | دعوت شطرنج Stockfish سطح **متوسط (Medium)** |
-| `$p e` / `$chess e` | دعوت شطرنج Stockfish سطح **آسان (Easy)** |
-| `$p h` / `$chess h` | دعوت شطرنج Stockfish سطح **سخت (Hard)** |
-| `$p g` / `$chess g` | دعوت شطرنج Stockfish سطح **استادبزرگ (Grandmaster — Skill 20، ۳ ثانیه)** |
-| `$xo` | دعوت بازی دوز با هوش مصنوعی Minimax |
-| `$connect4` | دعوت بازی چهار در یک ردیف با هوش مصنوعی تاکتیکی |
-| `$memory` | دعوت بازی کارت حافظه با هوش مصنوعی |
-| `$rps` | دعوت بازی سنگ کاغذ قیچی |
-| `$dice [وجه]` | انداختن تاس (پیش‌فرض ۶ وجهی، مثال: `$dice 20`) |
-| `$flip` | شیر یا خط |
-| `$8ball <سوال>` | پیشگوی هوشمند و موضوع‌محور (پشتیبانی از سوالات انتخابی `یا`، زمان، عشق، مالی، بازی و...) |
-| `$voices` | لیست ویس‌های خودکار فعال (`miku`، `teto`، `neru`، `یا خدا`، `yamete`، `FAAH` — با پشتیبانی از ریپلای روی پیام دیگران) |
-| `$voice on` / `$voice off` | روشن یا خاموش کردن ویس خودکار در چت فعلی (ادمین/صاحب ربات) |
-| `$addvoice کلمه1, کلمه2` | ریپلای روی ویس برای افزودن تریگر جدید (فقط صاحب ربات) |
-| `$delvoice <کلمه>` | حذف تریگر ویس (فقط صاحب ربات) |
-
-### ۳. مدیریت گروه (مخصوص ادمین‌های گروه و صاحب ربات)
-
-> همه دستورات کاربرمحور هم با **ریپلای روی پیام کاربر** و هم با **نوشتن نام کاربری یا شناسه** کار می‌کنند.  
-> برای اعمال دستورات مدیریتی، اکانت ربات باید در گروه دسترسی ادمین داشته باشد.
-
-| دستور | عملکرد |
-| :--- | :--- |
-| `$kick [کاربر/ریپلای]` | اخراج عضو از گروه |
-| `$ban [کاربر/ریپلای] [دلیل]` | بن دائمی عضو |
-| `$unban <کاربر/شناسه>` | رفع بن عضو |
-| `$banned` | نمایش لیست کاربران بن‌شده |
-| `$mute [کاربر/ریپلای] [مدت]` | سکوت کامل عضو (مثال مدت: `10m`، `2h`، `1d` یا بدون مدت برای دائمی) |
-| `$unmute [کاربر/ریپلای]` | رفع سکوت عضو |
-| `$restrict [کاربر/ریپلای] <موارد> [مدت]` | محدودیت ارسال (`text`, `images`, `video`, `gif`, `file`, `audio`, `sticker`, `vasl`) |
-| `$unrestrict [کاربر/ریپلای]` | رفع تمام محدودیت‌های عضو |
-| `$restricted` | لیست کاربران محدود/سکوت‌شده |
-| `$promote` / `$demote` | ارتقا به ادمین / عزل از ادمین |
-| `$title [کاربر/ریپلای] <لقب>` | تنظیم یا پاک کردن لقب عضو |
-| `$lock` / `$unlock` | قفل کردن گروه (فقط ادمین‌ها) / باز کردن گروه |
-| `$pin` / `$unpin` / `$unpinall` | پین کردن پیام ریپلای‌شده / آنپین / برداشتن همه پین‌ها |
-| `$clear <تعداد>` | پاک کردن آخرین `N` پیام گروه از همه اعضا (مثلاً `$clear 50`) |
-| `$purge [کاربر/ریپلای] [ban]` | پاکسازی تمام پیام‌های یک عضو (اختیاری: همراه با بن) |
-
-### ۴. کنترل صاحب ربات (Owner Only)
-
-| دستور | عملکرد |
-| :--- | :--- |
-| `$KILL` | خاموش کردن فوری ربات بدون سوال و تأییدیه (فقط توسط `OWNER_USER_IDS`، شامل ارسال آخرین لاگ‌ها به کانال لاگ) |
-
----
-
-## ⚙️ نصب و راه‌اندازی
-
-### ۱. نصب روی ویندوز
-```powershell
-git clone <YOUR_REPO_URL>
-cd VaslAllInOneBot
-git clone https://github.com/TahaPsycho/vasl-lib.git vasl-lib
-.\setup.bat
-.\install_stockfish.bat
-```
-
-### ۲. تنظیم فایل `.env`
-فایل `.env.example` را با نام `.env` کپی کرده و مقادیر خود را وارد کنید:
-
-```env
-BOT_PREFIX=$
-
-# اطلاعات ورود اکانت ربات (icleft)
-VASL_TOKEN=توکن_اکانت_icleft
-VASL_USER=icleft
-VASL_PASS=
-
-# صاحب ربات (iqleft) — دسترسی کامل به $KILL و مدیریت
-OWNER_USER_IDS=9575281
-OWNER_USERNAMES=iqleft
-
-# لینک کانال لاگ در وصل (لینک کامل، @آیدی یا room_id)
-LOG_FLUSH_SECONDS=4.0
-
-# اتصال خودکار به همه گروه‌ها و PVها
-VASL_ROOMS=auto
-
-# تنظیمات Stockfish (حداقل ۳ بازی هم‌زمان)
-STOCKFISH_PATH=stockfish\stockfish.exe
-MAX_CONCURRENT_CHESS_GAMES=3
-ENGINE_THREADS=2
-ENGINE_HASH_MB=128
-ENGINE_IDLE_SECONDS=60
-ENGINE_LOW_PRIORITY=true
-GM_MOVE_TIME_SECONDS=3.0
-GAME_NOTICE_TTL_SECONDS=20
-```
-
-### ۳. اجرا
-```powershell
-.\.venv\Scripts\python.exe bot_main.py
-```
-
----
-
-## 🔒 نکات امنیتی پیش از انتشار در GitHub
-
-- فایل `.env` در `.gitignore` مسدود شده است؛ **هرگز `.env` را Commit یا منتشر نکنید.**
-- اگر توکن اکانت قبلاً در عکس یا آرشیو دیده شده، از تنظیمات نشست‌های وصل آن را باطل کرده و توکن جدید بگیرید.
-
----
-
-## 📄 لایسنس
-
-منتشرشده تحت لایسنس [MIT](LICENSE).
+1. **Clone the repository:**
+   ```bash
+   git clone [https://github.com/Pepuulka/IcyBot.git](https://github.com/Pepuulka/IcyBot.git)
+   cd IcyBot
